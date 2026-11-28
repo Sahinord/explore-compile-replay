@@ -29,13 +29,14 @@ A first slice is the vocabulary, the compiler and two example traces with their 
 
 ### An MCP server, so that your own agent explores through ECR
 
-Today a trace is written by the tool that drives the agent. A server, `packages/mcp`, would let any agent that speaks the Model Context Protocol explore a system and leave a valid trace, with no code of its own.
+The [first MCP slice](packages/mcp/README.md) exposes four stdio tools over
+the reference adapter: start, act, check and finish. It uses core `record`
+to construct the trace and tests it through real MCP discovery, exploration
+and compiled replay. Run it with `pnpm -s mcp`.
 
-- **Tools**: start an exploration (an adapter, a persona, the names of the parameters), do one action of the adapter's vocabulary, check one oracle, finish and get the trace.
-- It is built on [`record`](packages/core/src/index.ts) and on the driver of an adapter. The [reference adapter](packages/adapter-fixture/src/adapter.ts) has a driver and needs no device: develop against it.
-- The server calls no model. The agent on the other side does the thinking; the server only runs actions and checks, and writes what happened.
-
-A first slice is a server over stdio with these four tools on the reference adapter, and a test that explores the to-do list through it and replays the trace it wrote.
+Support for additional adapters needs live incremental recording rather
+than reconfirming actions on a fresh system: the first slice does so only
+on the in-memory fixture. Discuss that next step in #8 before extending it.
 
 ## Smaller tasks to start with
 
