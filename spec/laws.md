@@ -2,7 +2,7 @@
 
 Status: draft. The wording will change before 0.1.
 
-An adapter is correct when it obeys these laws. Each law has an identifier, a statement, and the way the conformance kit checks it. A first slice of the kit is in [`packages/conformance`](../packages/conformance/src/index.ts): it covers L1 to L5 and L7, and part of L6. The checks below are its specification.
+An adapter is correct when it obeys these laws. Each law has an identifier, a statement, and the way the conformance kit checks it. A first slice of the kit is in [`packages/conformance`](../packages/conformance/src/index.ts): it covers L1 to L5 and L7, and checks L6 with caller-supplied behaviour changes. The checks below are its specification.
 
 Words used here are defined in [`schema.ts`](schema.ts) (trace, step, oracle, artifact, divergence) and in [`contract.ts`](contract.ts) (driver, target).
 
@@ -50,7 +50,11 @@ A patch is one step and one new action. It is accepted only if the replay of the
 
 **Check.** Inject each kind of divergence, run the repair, and verify that the patch touches only the range of the failing step and that the set of oracles is unchanged. Inject a behaviour change and verify that no patch is accepted.
 
-Today the kit checks the first half on the compiled files: it gives each step the action of another step, and verifies that the text of every other step is unchanged. The second half is checked by the tests of the core on the reference adapter, not yet for every adapter.
+The kit checks locality on compiled files: it gives each step the action of another step and verifies that the text of every other step is unchanged.
+
+For the behaviour check, a `ConformanceCase` can supply `behaviourChanges` (see [`packages/conformance`](../packages/conformance/README.md)). Each names a target, a replay function that runs the unchanged artifact on a changed system, the previously passing oracle that must fail, and a valid action proposal. The kit checks the failure, then calls the real repair function and requires an `oracle_failed` refusal for the same step and oracle. The reference report supplies a system where new items start ticked.
+
+L6 passes only when both checks cover every trace/target pair. Missing behaviour checks or unexercised locality are reported as partial; a failed check fails the law. Supplied cases are representative injections, not an exhaustive proof over every possible change.
 
 ## L7. No secret
 
