@@ -46,6 +46,31 @@ A first slice is a server over stdio with these four tools on the reference adap
 - **Validate a trace outside TypeScript.** The format is published as a [JSON Schema](spec/trace.schema.json). A short script in another language that validates the example traces with it would show where the schema says less than the TypeScript does.
 - **An adapter for an HTTP API.** A third kind of system, after an app in memory and a mobile app: a handful of actions (a request) and oracles (a status, a field of the answer), compiled to a file a standard tool runs, such as a [Hurl](https://hurl.dev) file. It is a good way to challenge the contract.
 
+## Validate example traces with Python
+
+The published `spec/trace.schema.json` can be consumed without TypeScript.
+With Python 3.9 or later, from the repository root:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scripts/requirements-schema.txt
+.venv/bin/python scripts/check-examples.py
+.venv/bin/python -m unittest discover -s scripts -p 'test_check_examples.py'
+```
+
+The validator checks all trace files under `spec/examples/` and each
+adapter's `examples/` and `device/` directories. To check your own files,
+pass their paths as arguments. It checks every file and exits nonzero if
+any fails; messages include the file and the JSON path of invalid data.
+Timestamp formats are checked as well as the structure; the script fails with
+an installation hint if its required date-time checker is missing.
+
+This validates what the JSON Schema expresses, not all of `ecr validate`:
+the generic schema does not enforce adapter vocabularies or semantic
+checks such as unique step IDs and declared parameter references. Python
+validation does not fill in defaults or modify the files. It is optional;
+`pnpm check` still needs only Node and pnpm.
+
 ## How a change to the specification is decided
 
 In the open, in an issue. The format carries its version (`ecr.trace/0`), and while it is a draft it can change without notice: what changed is written in the [changelog](CHANGELOG.md). An adapter that passes the conformance kit conforms, whoever wrote it.
