@@ -75,6 +75,15 @@ When a flow fails, the replay names the command that failed: a step, or an oracl
 
 To keep what Maestro wrote for one replay (its record, its screenshots), set `ECR_MAESTRO_DEBUG` to a folder. The record holds the values that were typed: keep it out of public logs.
 
+## Hardware keys
+
+`pressKey` accepts `Enter`, `Backspace`, `Home`, `Back`, `Tab`, `Escape`,
+`Power`, `Lock`, `Volume Up` and `Volume Down`. Key names with spaces are
+written as shown (for example, `{"kind":"pressKey","key":"Volume Up"}`).
+These are [Maestro 2.12.1 key names](https://github.com/mobile-dev-inc/Maestro/blob/cli-2.12.1/maestro-client/src/main/java/maestro/KeyCode.kt);
+that version has no `Delete` key. Device support depends on the platform;
+adding a key to the vocabulary does not imply it was replayed on iOS.
+
 ## Known limits
 
 - Maestro matches text as a regular expression. Literal texts are escaped when compiled, and parameter values are escaped at replay time; typed text is passed through unchanged.
