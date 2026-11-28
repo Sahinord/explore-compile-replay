@@ -11,7 +11,7 @@ Part by part, with what is a draft and what is not started. Updated with the cod
 | Seven laws, [`spec/laws.md`](../spec/laws.md) | Draft |
 | Core, [`packages/core`](../packages/core/src/index.ts) | First slice: record a trace through a driver, validate it, hash it, resolve parameters, check a source map, tell a recorded bug from a regression |
 | `ecr` command, [`packages/cli`](../packages/cli/src/run.ts) | Runs from this repository: `validate`, `compile`, `replay`, `repair`, `conformance`. Not on npm yet. See [the command](command.md) |
-| MCP server, for an agent to explore | Not started. Open to contributions: [CONTRIBUTING.md](../CONTRIBUTING.md) |
+| MCP server, [first slice](../packages/mcp/README.md) | Four stdio tools explore the in-memory reference adapter and return a valid trace; tested through compiled replay. Other adapters are not supported yet |
 | Reference adapter, [`packages/adapter-fixture`](../packages/adapter-fixture/src/adapter.ts) | Runs. A to-do list in memory, compiled to a plain `node:test` file |
 | Conformance kit, [`packages/conformance`](../packages/conformance/src/index.ts) | Checks L1, L2, L3, L4 (with the network closed), L5 and L7, and part of L6 |
 | Repair, [`packages/core`](../packages/core/src/repair.ts) | First slice: `ecr repair` accepts or refuses a new action for the step that diverged. It calls no model and proposes nothing itself. On LocalSend, on Android emulators, it accepted an agent's proposal for 25 of the 26 traces broken by a reworded text, every check unchanged, and refused every proposal on a failed check. A change that needs two steps is refused |

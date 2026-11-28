@@ -10,11 +10,11 @@ const entry = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const persona = { id: "anna", profile: "A new user", goal: "Add an item" };
 const values = { TITLE: "Milk (2)?", PRIVATE: "private-door-code-4821" };
 
-async function connect(t: TestContext) {
+async function connect(t: TestContext, extraEnv: Record<string, string> = {}) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [entry],
-    env: { ...getDefaultEnvironment(), ECR_PARAM_TITLE: values.TITLE, ECR_PARAM_PRIVATE: values.PRIVATE },
+    env: { ...getDefaultEnvironment(), ECR_PARAM_TITLE: values.TITLE, ECR_PARAM_PRIVATE: values.PRIVATE, ...extraEnv },
     stderr: "pipe",
   });
   let stderr = "";
@@ -126,4 +126,40 @@ test("failed actions discard the session, and secrets cannot be returned in a tr
   assert.equal(result.isError, true);
   assert.equal(JSON.stringify(result).includes(values.PRIVATE), false);
   await start(client, { id: "fresh" });
+});
+
+
+test("escaped secret literals and secret object keys are refused before returning a trace", async (t) => {
+  for (const secret of ['quote"inside', "slash\\inside", "line\nbreak"]) {
+    for (const place of ["title", "context key"]) {
+      await t.test(`${place}: ${JSON.stringify(secret)}`, async (t) => {
+        const { client } = await connect(t, { ECR_PARAM_PRIVATE: secret });
+        await start(client, {
+          params: [{ name: "PRIVATE", secret: true }],
+          ...(place === "context key" ? { persona: { ...persona, context: { [secret]: "metadata" } } } : {}),
+        });
+        await call(client, "do_action", { id: "s1", action: { kind: "add", title: place === "title" ? secret : "Bread" } });
+        await fails(client, "finish_exploration", {}, /marked secret/);
+      });
+    }
+  }
+});
+
+test("secret redaction never expands replacement tokens in parameter names", async (t) => {
+  const secret = "redaction-victim-4821";
+  const { client } = await connect(t, { "ECR_PARAM_$&": secret });
+  await start(client, { params: [{ name: "$&", secret: true }] });
+  const seen = await call(client, "do_action", { id: "s1", action: { kind: "add", title: { param: "$&" } } });
+  assert.equal(JSON.stringify(seen).includes(secret), false);
+  const finished = await call(client, "finish_exploration");
+  const adapter = createFixtureAdapter();
+  const trace = parseTrace(adapter, finished.trace);
+  const target = adapter.targets[0]!;
+  assert.equal((await target.replay(target.compile(trace), { params: { "$&": secret } })).verdict, "pass");
+});
+
+test("parameter names with special object-literal semantics are rejected before exploration", async (t) => {
+  const { client } = await connect(t, { ECR_PARAM___proto__: "Bread" });
+  await fails(client, "start_exploration", { id: "proto", adapter: "fixture-todo", persona, params: [{ name: "__proto__" }] }, /Unsupported parameter name/);
+  await start(client, { id: "valid-after-error" });
 });

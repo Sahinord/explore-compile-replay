@@ -33,6 +33,8 @@ For example (replace both paths with your own):
 1. `start_exploration`: supply `id`, `adapter: "fixture-todo"`, a `persona`
    (`id`, `profile`, `goal`) and optional `params` declarations. Every declared
    parameter needs an `ECR_PARAM_<NAME>` value in the server environment.
+   The name `__proto__` is rejected because the fixture compiler cannot safely
+   emit its binding.
 2. `do_action`: supply a unique step `id`, optional `intent`, and a fixture
    `action`: `add`, `toggle`, `toggleAt` or `remove`. Text may be a literal or
    `{ "param": "ITEM_TITLE" }`. The result is the current observation.
@@ -51,9 +53,11 @@ Finish the current exploration before starting another; restart the server
 to abandon it. An action that fails discards the session because its state
 may have changed. Finishing an empty exploration leaves it open for actions.
 
-Marked secret values are redacted from observations and tool errors, and a
-trace containing one is refused. Supply secret text through parameter
-references rather than literals. Values are held only in memory.
+Marked secret values are redacted from observations and handler-generated
+errors. A trace containing one in a string value or object key is refused
+before serialization; a validated trace is returned unchanged. SDK schema
+validation can echo invalid field names, so supply secret text through
+parameter references rather than literals. Values are held only in memory.
 
 ## Recording and validation
 

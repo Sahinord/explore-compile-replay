@@ -228,7 +228,7 @@ For the code itself, the Apache-2.0 license decides: a copy, a fork or a package
 
 ## Contributing
 
-The contract is the thing to challenge right now: [open an issue](https://github.com/pierridotite/explore-compile-replay/issues/new) and say what would not fit your system. To write code, [CONTRIBUTING.md](CONTRIBUTING.md) lists two open pieces, a web adapter and an MCP server, and smaller tasks to start with.
+The contract is the thing to challenge right now: [open an issue](https://github.com/pierridotite/explore-compile-replay/issues/new) and say what would not fit your system. To write code, [CONTRIBUTING.md](CONTRIBUTING.md) lists the open web adapter, further MCP work and smaller tasks. The [first MCP slice](packages/mcp/README.md) explores the reference adapter over stdio.
 
 <a href="https://github.com/pierridotite/explore-compile-replay/graphs/contributors"><img src="https://contrib.rocks/image?repo=pierridotite/explore-compile-replay" alt="Contributors" /></a>
 

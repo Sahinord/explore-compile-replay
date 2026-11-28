@@ -31,7 +31,7 @@ export function createFixtureMcpServer(env: NodeJS.ProcessEnv = process.env): Mc
 
   function redact(value: unknown): unknown {
     if (typeof value === "string") {
-      return secrets.reduce((text, secret) => text.replaceAll(secret.value, `[redacted:${secret.name}]`), value);
+      return secrets.reduce((text, secret) => text.replaceAll(secret.value, () => "[redacted]"), value);
     }
     if (Array.isArray(value)) return value.map(redact);
     if (value !== null && typeof value === "object") {
@@ -40,11 +40,19 @@ export function createFixtureMcpServer(env: NodeJS.ProcessEnv = process.env): Mc
     return value;
   }
 
+  function containsSecret(value: unknown): boolean {
+    if (typeof value === "string") return secrets.some((secret) => value.includes(secret.value));
+    if (Array.isArray(value)) return value.some(containsSecret);
+    return value !== null && typeof value === "object" &&
+      Object.entries(value).some(([key, entry]) => containsSecret(key) || containsSecret(entry));
+  }
+
   // MCP requests may arrive concurrently. Mutations must have the same order as the trace.
-  function run(work: () => Promise<unknown>): Promise<Reply> {
+  function run(work: () => Promise<unknown>, redactResult = true): Promise<Reply> {
     const next = queue.then(async (): Promise<Reply> => {
       try {
-        return { content: [{ type: "text", text: JSON.stringify(redact(await work())) }] };
+        const result = await work();
+        return { content: [{ type: "text", text: JSON.stringify(redactResult ? redact(result) : result) }] };
       } catch (error) {
         return { isError: true, content: [{ type: "text", text: String(redact(error instanceof Error ? error.message : String(error))) }] };
       }
@@ -73,6 +81,7 @@ export function createFixtureMcpServer(env: NodeJS.ProcessEnv = process.env): Mc
     if (session) throw new Error("An exploration is already active; finish it first");
     const values: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const param of input.params) {
+      if (param.name === "__proto__") throw new Error("Unsupported parameter name __proto__: the fixture target cannot replay it");
       if (Object.hasOwn(values, param.name)) throw new Error(`Duplicate parameter ${param.name}`);
       const value = env[`ECR_PARAM_${param.name}`];
       if (value === undefined) throw new Error(`Missing value for parameter ${param.name}`);
@@ -139,10 +148,9 @@ export function createFixtureMcpServer(env: NodeJS.ProcessEnv = process.env): Mc
       agent: "ecr-mcp",
       now: () => current.startedAt,
     }));
-    const stored = JSON.stringify(trace);
-    if (secrets.some((secret) => stored.includes(secret.value))) throw new Error("A marked secret value would be stored in the trace; use a parameter reference instead");
+    if (containsSecret(trace)) throw new Error("A marked secret value would be stored in the trace; use a parameter reference instead");
     return { trace };
-  }));
+  }, false));
 
   return server;
 }
