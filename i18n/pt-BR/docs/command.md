@@ -22,7 +22,7 @@ L2  Fidelity      pass     recorded traces replay as observed, and an instrument
 L3  Traceability  pass     every step has one range, inside the file, with no overlap (1 trace, 1 target)
 L4  No model      partial  no artifact imports a known model SDK; this run did not have the network closed
 L5  State         pass     state identical after restore (1 trace)
-L6  Safe repair   partial  a new action for one step leaves the text of the other steps (4 patches); that a behaviour change comes back as a failed oracle is not checked yet
+L6  Safe repair   pass     4 local patches; 1 behaviour changes failed the expected oracle and were refused by repair; locality covered 1/1 trace/target pairs, behaviour changes covered 1/1
 L7  No secret     pass     1 secret value searched in traces and artifacts, none found
 ```
 

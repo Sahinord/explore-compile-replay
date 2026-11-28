@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Conformance kit, law L6**: a case can now supply behaviour changes, a replay of the unchanged artifact on a changed system. The kit checks that it fails the named oracle and that repair refuses it. On the reference adapter L6 now passes. (#20)
+- **Mobile adapter**: `pressKey` also accepts `Tab`, `Escape`, `Power`, `Lock`, `Volume Up` and `Volume Down`, Maestro's own key names. (#19)
+- **Python check of the traces**: `scripts/check-examples.py` validates the example traces with the published JSON Schema, without TypeScript. (#18)
+
 ## 0.1.0 (2026-11-26)
 
 This first version is a draft: the trace format, the contract and the laws can still change.
