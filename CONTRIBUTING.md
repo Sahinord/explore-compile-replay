@@ -62,7 +62,8 @@ The validator checks all trace files under `spec/examples/` and each
 adapter's `examples/` and `device/` directories. To check your own files,
 pass their paths as arguments. It checks every file and exits nonzero if
 any fails; messages include the file and the JSON path of invalid data.
-Timestamp formats are checked as well as the structure.
+Timestamp formats are checked as well as the structure; the script fails with
+an installation hint if its required date-time checker is missing.
 
 This validates what the JSON Schema expresses, not all of `ecr validate`:
 the generic schema does not enforce adapter vocabularies or semantic
