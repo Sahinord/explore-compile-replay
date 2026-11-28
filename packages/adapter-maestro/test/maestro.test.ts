@@ -88,6 +88,29 @@ test("typed text is not escaped", () => {
   assert.match(commands(withSteps({ kind: "inputText", text: "a.b (c)" })), /- inputText: "a\.b \(c\)"/);
 });
 
+test("supported hardware keys survive trace validation and compile to Maestro key names", () => {
+  const keys = [
+    ["Enter", "- pressKey: Enter"],
+    ["Backspace", "- pressKey: Backspace"],
+    ["Home", "- pressKey: Home"],
+    ["Back", "- back"],
+    ["Tab", "- pressKey: Tab"],
+    ["Escape", "- pressKey: Escape"],
+    ["Power", "- pressKey: Power"],
+    ["Lock", "- pressKey: Lock"],
+    ["Volume Up", "- pressKey: Volume Up"],
+    ["Volume Down", "- pressKey: Volume Down"],
+  ] as const;
+  for (const [key, command] of keys) {
+    const trace = parseTrace(adapter, withSteps({ kind: "pressKey", key }));
+    assert.equal(commands(trace), `# Step t1\n${command}\n`, key);
+  }
+  // Maestro 2.12.1 has no Delete key, and arbitrary key names must stay invalid.
+  for (const key of ["Delete", "Unknown", "VolumeUp"]) {
+    assert.equal(adapter.actions.safeParse({ kind: "pressKey", key }).success, false, key);
+  }
+});
+
 test("every action of the vocabulary compiles", () => {
   const flow = commands(
     withSteps(
