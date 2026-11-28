@@ -5,7 +5,7 @@ import type { Todo } from "../../adapter-fixture/src/todo.ts";
 import { createFixtureAdapter, type TodoAction, type TodoOracle, type TodoTrace } from "../../adapter-fixture/src/adapter.ts";
 import { bugExploration, exampleExploration, exampleValues } from "../../adapter-fixture/src/example.ts";
 import { record } from "../../core/src/index.ts";
-import { checkAdapter, conforms, formatReport, type LawId, type LawResult } from "../src/index.ts";
+import { checkAdapter, conforms, formatReport, type BehaviourChange, type LawId, type LawResult } from "../src/index.ts";
 
 type Fixture = Adapter<Todo[], TodoAction, TodoOracle>;
 
@@ -179,6 +179,123 @@ test("L6 fails when a new action for one step changes the text of another", asyn
   const results = await checkAdapter(adapter, [{ trace: await exampleTrace(), params: exampleValues }], { replays: 1 });
   assert.equal(status(results, "L6"), "fail");
   assert.equal(status(results, "L3"), "pass");
+});
+
+/** Replay the original artifact on a system whose new items start checked. */
+function behaviourChange(): BehaviourChange<TodoAction, TodoOracle> {
+  const changed = createFixtureAdapter({ system: new URL("../../adapter-fixture/test/systems/behaviour-change.ts", import.meta.url).href });
+  return {
+    targetId: "node-test",
+    replay: changed.targets[0]!.replay,
+    stepId: "s1",
+    oracleId: "not-done-yet",
+    proposal: { stepId: "s1", action: { kind: "add", title: "Something else" } },
+  };
+}
+
+test("L6 passes when an injected behaviour change fails its oracle and repair refuses it", async () => {
+  const trace = await exampleTrace();
+  const before = JSON.stringify(trace);
+  const change = behaviourChange();
+  const results = await checkAdapter(createFixtureAdapter(), [{ trace, params: exampleValues, behaviourChanges: [change] }], { replays: 1 });
+  assert.equal(status(results, "L6"), "pass", formatReport(results));
+  assert.equal(status(results, "L2"), "pass");
+  assert.equal(JSON.stringify(trace), before, "repair must leave the trace and its oracles unchanged");
+});
+
+test("L6 fails when the supplied behaviour change does not fail the expected oracle", async () => {
+  const trace = await exampleTrace();
+  const fixture = createFixtureAdapter();
+  const change = behaviourChange();
+  // An unchanged system is not a successful behaviour-change check.
+  const unchanged = { ...change, replay: fixture.targets[0]!.replay };
+  const green = await checkAdapter(fixture, [{ trace, params: exampleValues, behaviourChanges: [unchanged] }], { replays: 1 });
+  assert.equal(status(green, "L6"), "fail");
+
+  // A different oracle failing must not count as evidence for the requested one.
+  const wrong = await checkAdapter(fixture, [{ trace, params: exampleValues, behaviourChanges: [{ ...change, oracleId: "one-item" }] }], { replays: 1 });
+  assert.equal(status(wrong, "L6"), "fail");
+});
+
+test("L6 fails when a behaviour-change replay reports an action failure or cannot run", async () => {
+  const trace = await exampleTrace();
+  const change = behaviourChange();
+  const misclassified: BehaviourChange<TodoAction, TodoOracle> = {
+    ...change,
+    replay: async (artifact, options) => {
+      const actual = await change.replay(artifact, options);
+      return { ...actual, divergences: [{ type: "target_not_found", stepId: "s1" }] };
+    },
+  };
+  const wrong = await checkAdapter(createFixtureAdapter(), [{ trace, params: exampleValues, behaviourChanges: [misclassified] }], { replays: 1 });
+  assert.equal(status(wrong, "L6"), "fail");
+  const unavailable = { ...change, replay: async () => { throw new Error("changed system unavailable"); } };
+  const errored = await checkAdapter(createFixtureAdapter(), [{ trace, params: exampleValues, behaviourChanges: [unavailable] }], { replays: 1 });
+  assert.equal(status(errored, "L6"), "fail");
+});
+
+test("L6 requires the oracle failure to survive repair's independent replay", async () => {
+  const trace = await exampleTrace();
+  const fixture = createFixtureAdapter();
+  const change = behaviourChange();
+  let first = true;
+  const unstable: BehaviourChange<TodoAction, TodoOracle> = {
+    ...change,
+    replay: (artifact, options) => {
+      const replay = first ? change.replay : fixture.targets[0]!.replay;
+      first = false;
+      return replay(artifact, options);
+    },
+  };
+  const results = await checkAdapter(fixture, [{ trace, params: exampleValues, behaviourChanges: [unstable] }], { replays: 1 });
+  assert.equal(status(results, "L6"), "fail", formatReport(results));
+});
+
+test("L6 fails if the compiler drops the oracle that would detect a behaviour change", async () => {
+  const trace = await exampleTrace();
+  const adapter = broken((fixture) => ({
+    targets: fixture.targets.map((target) => ({
+      ...target,
+      compile: (trace: TodoTrace) => {
+        const artifact = target.compile(trace);
+        return {
+          ...artifact,
+          content: artifact.content.split("\n").map((line) => line.includes("?.done, false)") ? "    // dropped oracle" : line).join("\n"),
+        };
+      },
+    })),
+  }));
+  const results = await checkAdapter(adapter, [{ trace, params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 1 });
+  assert.equal(status(results, "L6"), "fail");
+});
+
+test("L6 remains partial when behaviour is checked but locality cannot be exercised", async () => {
+  const trace = await record(createFixtureAdapter(), { ...exampleExploration, steps: exampleExploration.steps.slice(0, 1) });
+  const results = await checkAdapter(createFixtureAdapter(), [{ trace, params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 1 });
+  assert.equal(status(results, "L6"), "partial");
+});
+
+test("L6 does not pass from behaviour changes for only some traces or targets", async () => {
+  const fixture = createFixtureAdapter();
+  const trace = await exampleTrace();
+  const covered = { trace, params: exampleValues, behaviourChanges: [behaviourChange()] };
+  const uncovered = { trace: { ...trace, id: "uncovered" }, params: exampleValues };
+  assert.equal(status(await checkAdapter(fixture, [covered, uncovered], { replays: 1 }), "L6"), "partial");
+  const twoTargets = { ...fixture, targets: [...fixture.targets, { ...fixture.targets[0]!, id: "second-target" }] };
+  assert.equal(status(await checkAdapter(twoTargets, [covered], { replays: 1 }), "L6"), "partial");
+});
+
+test("L6 rejects behaviour cases that name an unknown target, oracle or proposal step", async () => {
+  const trace = await exampleTrace();
+  const change = behaviourChange();
+  for (const invalid of [
+    { ...change, targetId: "missing" },
+    { ...change, oracleId: "missing" },
+    { ...change, proposal: { ...change.proposal, stepId: "missing" } },
+  ]) {
+    const results = await checkAdapter(createFixtureAdapter(), [{ trace, params: exampleValues, behaviourChanges: [invalid] }], { replays: 1 });
+    assert.equal(status(results, "L6"), "fail", JSON.stringify(invalid));
+  }
 });
 
 test("L6 is skipped, not passed, when no trace has two different actions", async () => {

@@ -10,8 +10,8 @@
  */
 import { connect } from "node:net";
 import type { Adapter, Received, Target, TypedTrace } from "../../../spec/contract.ts";
-import type { ReplayResult } from "../../../spec/schema.ts";
-import { canonicalJson, checkPatchLocality, checkSourceMap, firstBug, hashTrace, outcomeOf, resolveParams } from "../../core/src/index.ts";
+import type { CompiledArtifact, Divergence, ReplayResult } from "../../../spec/schema.ts";
+import { canonicalJson, checkPatchLocality, checkSourceMap, firstBug, hashTrace, outcomeOf, resolveParams, repair, RepairRefused, type RepairProposal } from "../../core/src/index.ts";
 
 export type LawId = "L1" | "L2" | "L3" | "L4" | "L5" | "L6" | "L7";
 export type LawStatus = "pass" | "fail" | "partial" | "skipped";
@@ -23,6 +23,17 @@ export interface LawResult {
   readonly detail: string;
 }
 
+/** A caller-supplied behaviour change: replay the unchanged artifact on a drifted system. */
+export interface BehaviourChange<A, O> {
+  readonly targetId: string;
+  readonly replay: Target<A, O>["replay"];
+  /** The previously passing checkpoint or invariant that the changed system must fail. */
+  readonly oracleId: string;
+  readonly stepId?: string;
+  /** A valid action proposal that repair must refuse with `oracle_failed`. */
+  readonly proposal: RepairProposal<A>;
+}
+
 /**
  * A trace recorded on the system the targets replay against. Its replay must
  * give what was observed: green, or stopped on the first bug the trace records.
@@ -31,6 +42,8 @@ export interface ConformanceCase<A, O> {
   readonly trace: TypedTrace<A, O>;
   /** Values of the parameters the trace declares. */
   readonly params?: Readonly<Record<string, string>>;
+  /** Optional L6 checks. Missing coverage is reported as partial, never as a pass. */
+  readonly behaviourChanges?: readonly BehaviourChange<A, O>[];
 }
 
 export interface ConformanceOptions {
@@ -150,6 +163,16 @@ export async function checkAdapter<State, A, O>(
   let instrumented = 0;
   const safeRepair: string[] = [];
   let patchesChecked = 0;
+  let localityCovered = 0;
+  let behaviourCovered = 0;
+  let behaviourChecked = 0;
+  for (const testCase of cases) {
+    for (const change of testCase.behaviourChanges ?? []) {
+      if (!adapter.targets.some((target) => target.id === change.targetId)) {
+        safeRepair.push(`${testCase.trace.id}: behaviour change names unknown target ${change.targetId}`);
+      }
+    }
+  }
 
   for (const target of adapter.targets) {
     for (const testCase of cases) {
@@ -211,6 +234,7 @@ export async function checkAdapter<State, A, O>(
 
       // L6, compile: a new action for one step changes the text of that step only.
       // The kit cannot invent an action, so it gives each step the action of another step.
+      const patchesBefore = patchesChecked;
       for (const step of testCase.trace.steps) {
         const donor = testCase.trace.steps.find((other) => canonicalJson(other.action) !== canonicalJson(step.action));
         if (!donor) continue;
@@ -227,6 +251,17 @@ export async function checkAdapter<State, A, O>(
         patchesChecked += 1;
         for (const problem of checkPatchLocality(artifact, patched, step.id)) safeRepair.push(`${name}: ${problem}`);
       }
+
+      if (patchesChecked > patchesBefore) localityCovered += 1;
+
+      // L6, replay: keep the compiler and artifact unchanged; only the system changes.
+      const changes = (testCase.behaviourChanges ?? []).filter((change) => change.targetId === target.id);
+      for (const change of changes) {
+        const problem = await checkBehaviourChange(adapter, target, testCase, artifact, change);
+        if (problem !== undefined) safeRepair.push(`${name}: ${problem}`);
+        else behaviourChecked += 1;
+      }
+      if (changes.length > 0) behaviourCovered += 1;
 
       // L4: the artifact imports no known model SDK.
       const sdk = importsModelSdk(artifact.content);
@@ -268,12 +303,13 @@ export async function checkAdapter<State, A, O>(
     await checkState(adapter, cases),
     safeRepair.length > 0
       ? result("L6", "fail", [...new Set(safeRepair)].join("; "))
-      : patchesChecked === 0
-        ? result("L6", "skipped", "no trace has two different actions to exchange")
+      : patchesChecked === 0 && behaviourChecked === 0
+        ? result("L6", "skipped", "no trace has two different actions to exchange, and no behaviour change was supplied")
         : result(
             "L6",
-            "partial",
-            `a new action for one step leaves the text of the other steps (${patchesChecked} patch${patchesChecked === 1 ? "" : "es"}); that a behaviour change comes back as a failed oracle is not checked yet`,
+            localityCovered === adapter.targets.length * cases.length && behaviourCovered === adapter.targets.length * cases.length ? "pass" : "partial",
+            `${patchesChecked} local patches; ${behaviourChecked} behaviour changes failed the expected oracle and were refused by repair; ` +
+              `locality covered ${localityCovered}/${adapter.targets.length * cases.length} trace/target pairs, behaviour changes covered ${behaviourCovered}/${adapter.targets.length * cases.length}`,
           ),
     noSecret.length > 0
       ? result("L7", "fail", noSecret.join("; "))
@@ -281,6 +317,47 @@ export async function checkAdapter<State, A, O>(
         ? result("L7", "skipped", "no trace declares a secret parameter with a value")
         : result("L7", "pass", `${secretsChecked} secret value${secretsChecked === 1 ? "" : "s"} searched in traces and artifacts, none found`),
   ];
+}
+
+/** L6: a real changed-system replay fails the named oracle, and actual repair refuses it. */
+async function checkBehaviourChange<State, A, O>(
+  adapter: Adapter<State, A, O>,
+  target: Target<A, O>,
+  testCase: ConformanceCase<A, O>,
+  artifact: CompiledArtifact,
+  change: BehaviourChange<A, O>,
+): Promise<string | undefined> {
+  const step = testCase.trace.steps.find((entry) => entry.id === change.stepId);
+  const oracle = [...(step?.checkpoints ?? []), ...testCase.trace.invariants].find((entry) => entry.id === change.oracleId);
+  if (!oracle || oracle.observed === "failed" || (change.stepId !== undefined && !step)) {
+    return `behaviour change must name a previously passing oracle (${change.stepId ?? "invariant"}/${change.oracleId})`;
+  }
+  if (!testCase.trace.steps.some((entry) => entry.id === change.proposal.stepId) ||
+      (change.stepId !== undefined && change.proposal.stepId !== change.stepId) ||
+      !adapter.actions.safeParse(change.proposal.action).success) {
+    return "behaviour change must supply a valid proposal for the failing step";
+  }
+  const matches = (divergences: readonly Divergence[]): boolean => {
+    const first = divergences[0];
+    return first?.type === "oracle_failed" && first.oracleId === change.oracleId && first.stepId === change.stepId;
+  };
+  const changed = { ...target, replay: change.replay };
+  const options = testCase.params ? { params: testCase.params } : {};
+  try {
+    const replay = await changed.replay(artifact, options);
+    if (replay.verdict !== "fail" || !matches(replay.divergences)) {
+      return `behaviour change did not fail the expected oracle ${change.oracleId} (${outcome(replay)})`;
+    }
+    try {
+      await repair(adapter, changed, testCase.trace, change.proposal, options);
+      return "repair accepted a proposal after an oracle failed";
+    } catch (error) {
+      if (error instanceof RepairRefused && error.reason === "oracle_failed" && matches(error.divergences)) return undefined;
+      return `repair did not refuse the expected oracle failure: ${String(error)}`;
+    }
+  } catch (error) {
+    return `behaviour-change replay could not run: ${String(error)}`;
+  }
 }
 
 /** L5: `restore(snapshot())` brings back a state that is observed as identical. */
