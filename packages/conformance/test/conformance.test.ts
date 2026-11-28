@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Adapter } from "../../../spec/contract.ts";
+import type { Adapter, Target } from "../../../spec/contract.ts";
 import type { Todo } from "../../adapter-fixture/src/todo.ts";
 import { createFixtureAdapter, type TodoAction, type TodoOracle, type TodoTrace } from "../../adapter-fixture/src/adapter.ts";
 import { bugExploration, exampleExploration, exampleValues } from "../../adapter-fixture/src/example.ts";
@@ -232,6 +232,32 @@ test("L6 fails when a behaviour-change replay reports an action failure or canno
   const unavailable = { ...change, replay: async () => { throw new Error("changed system unavailable"); } };
   const errored = await checkAdapter(createFixtureAdapter(), [{ trace, params: exampleValues, behaviourChanges: [unavailable] }], { replays: 1 });
   assert.equal(status(errored, "L6"), "fail");
+});
+
+test("L6 fails when the original system already has the claimed behaviour change", async () => {
+  const trace = await exampleTrace();
+  const drifted = createFixtureAdapter({ system: new URL("../../adapter-fixture/test/systems/behaviour-change.ts", import.meta.url).href });
+  const results = await checkAdapter(drifted, [{ trace, params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 1 });
+  assert.equal(status(results, "L6"), "fail", formatReport(results));
+});
+
+test("L6 cannot pass without a baseline replay", async () => {
+  const results = await checkAdapter(createFixtureAdapter(), [{ trace: await exampleTrace(), params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 0 });
+  assert.notEqual(status(results, "L6"), "pass", formatReport(results));
+});
+
+test("L6 supports targets whose compiler is a prototype method using its receiver", async () => {
+  const fixture = createFixtureAdapter();
+  class ClassTarget implements Target<TodoAction, TodoOracle> {
+    id = "node-test";
+    original = fixture.targets[0]!;
+    compile(trace: TodoTrace) { return this.original.compile(trace); }
+    replay = this.original.replay;
+    replayInstrumented = this.original.replayInstrumented!;
+  }
+  const adapter = { ...fixture, targets: [new ClassTarget()] };
+  const results = await checkAdapter(adapter, [{ trace: await exampleTrace(), params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 1 });
+  assert.equal(status(results, "L6"), "pass", formatReport(results));
 });
 
 test("L6 requires the oracle failure to survive repair's independent replay", async () => {

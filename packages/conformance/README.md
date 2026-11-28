@@ -26,7 +26,8 @@ the changed-system replay and repair. Only the replay function changes:
 the artifact is compiled by the original target, so an injection cannot
 weaken its oracles by supplying a different compiler.
 
-The changed replay must fail at the named, previously passing oracle.
+The baseline replay must first give what the trace recorded. The changed replay
+must then fail at the named, previously passing oracle.
 An invariant may be named at the step where it fails; omit `stepId` only
 for an invariant failure outside a step. Supply a valid proposal for the
 failing step (or an existing step for a failure outside one). The kit

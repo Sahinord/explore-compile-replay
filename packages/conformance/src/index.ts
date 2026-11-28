@@ -256,7 +256,11 @@ export async function checkAdapter<State, A, O>(
 
       // L6, replay: keep the compiler and artifact unchanged; only the system changes.
       const changes = (testCase.behaviourChanges ?? []).filter((change) => change.targetId === target.id);
+      if (changes.length > 0 && (!first || runs.some((run) => outcomeOf(testCase.trace, run) !== expected))) {
+        safeRepair.push(`${name}: behaviour changes need a baseline replay that gives what the trace recorded`);
+      }
       for (const change of changes) {
+        if (!first || runs.some((run) => outcomeOf(testCase.trace, run) !== expected)) continue;
         const problem = await checkBehaviourChange(adapter, target, testCase, artifact, change);
         if (problem !== undefined) safeRepair.push(`${name}: ${problem}`);
         else behaviourChecked += 1;
@@ -341,7 +345,7 @@ async function checkBehaviourChange<State, A, O>(
     const first = divergences[0];
     return first?.type === "oracle_failed" && first.oracleId === change.oracleId && first.stepId === change.stepId;
   };
-  const changed = { ...target, replay: change.replay };
+  const changed: Target<A, O> = { id: target.id, compile: (trace) => target.compile(trace), replay: change.replay };
   const options = testCase.params ? { params: testCase.params } : {};
   try {
     const replay = await changed.replay(artifact, options);
