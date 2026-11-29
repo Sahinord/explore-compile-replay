@@ -32,6 +32,17 @@ test("resolveParams replaces references at any depth and fails on a missing valu
   assert.throws(() => resolveParams(action, { TITLE: "Bread" }), /LABEL/);
 });
 
+test("parameter values must be own properties, including prototype-sensitive names", () => {
+  for (const name of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+    assert.throws(() => resolveParams({ param: name }, {}), { message: `Missing value for parameter ${name}` });
+    const value = `explicit-value-for-${name}`;
+    const values = Object.fromEntries([[name, value]]);
+    assert.equal(resolveParams({ param: name }, values), value);
+    assert.throws(() => resolveParams({ param: name }, Object.create(values) as Record<string, string>), { message: `Missing value for parameter ${name}` });
+  }
+  assert.equal(resolveParams({ param: "EMPTY" }, { EMPTY: "" }), "");
+});
+
 function artifact(lines: number, sourceMap: CompiledArtifact["sourceMap"]): CompiledArtifact {
   return { target: "t", path: "a.test.mjs", content: Array(lines).fill("x").join("\n"), traceHash: "h", sourceMap };
 }

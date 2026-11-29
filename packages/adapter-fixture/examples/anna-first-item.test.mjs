@@ -14,7 +14,7 @@ function param(name) {
   if (value === undefined) throw new Error("Missing value for parameter " + name);
   return value;
 }
-const params = {"ITEM_TITLE": param("ITEM_TITLE"), "PRIVATE_NOTE": param("PRIVATE_NOTE")};
+const params = {["ITEM_TITLE"]: param("ITEM_TITLE"), ["PRIVATE_NOTE"]: param("PRIVATE_NOTE")};
 
 test("anna: Add her first item and tick it off.", () => {
   const app = new TodoApp();

@@ -65,6 +65,28 @@ test("replay: the compiled test passes on the system it was recorded on", async 
   assert.deepEqual({ verdict: result.verdict, divergences: result.divergences }, { verdict: "pass", divergences: [] });
 });
 
+test("prototype-sensitive parameter names survive recording, compilation and real replay", async () => {
+  const names = ["__proto__", "constructor", "toString", "hasOwnProperty"];
+  const values = Object.fromEntries(names.map((name, index) => [name, `unique-parameter-value-${index}`]));
+  const adapter = createFixtureAdapter();
+  const trace = await record(adapter, {
+    id: "prototype-parameter-keys",
+    persona: exampleExploration.persona,
+    params: names.map((name) => ({ name, secret: false })),
+    values,
+    steps: names.map((name, index) => ({
+      id: `s${index + 1}`,
+      action: { kind: "add" as const, title: { param: name } },
+      checkpoints: [{ id: `has-${index}`, check: { kind: "has" as const, title: { param: name } } }],
+    })),
+  });
+  const target = adapter.targets[0]!;
+  const artifact = target.compile(trace);
+  for (const value of Object.values(values)) assert.equal(artifact.content.includes(value), false);
+  const replay = await target.replay(artifact, { params: values });
+  assert.equal(replay.verdict, "pass", JSON.stringify(replay.divergences));
+});
+
 test("replay: a behaviour change is reported as a failed oracle", async () => {
   const target = createFixtureAdapter({ system: system("behaviour-change") }).targets[0]!;
   const result = await target.replay(target.compile(await exampleTrace()), { params: exampleValues });

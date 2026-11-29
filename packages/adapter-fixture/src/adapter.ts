@@ -169,7 +169,7 @@ export function compileToNodeTest(trace: TodoTrace): CompiledArtifact {
     '  if (value === undefined) throw new Error("Missing value for parameter " + name);',
     "  return value;",
     "}",
-    `const params = {${declared.map((name) => `${JSON.stringify(name)}: param(${JSON.stringify(name)})`).join(", ")}};`,
+    `const params = {${declared.map((name) => `[${JSON.stringify(name)}]: param(${JSON.stringify(name)})`).join(", ")}};`,
     "",
     `test(${JSON.stringify(oneLine(`${trace.persona.id}: ${trace.persona.goal}`))}, () => {`,
     "  const app = new TodoApp();",

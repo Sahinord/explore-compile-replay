@@ -50,7 +50,7 @@ export function resolveParams<T>(value: T, values: Readonly<Record<string, strin
 
 function resolve(value: unknown, values: Readonly<Record<string, string>>): unknown {
   if (isParamRef(value)) {
-    const found = values[value.param];
+    const found = Object.hasOwn(values, value.param) ? values[value.param] : undefined;
     if (found === undefined) throw new Error(`Missing value for parameter ${value.param}`);
     return found;
   }
