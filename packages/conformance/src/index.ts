@@ -47,7 +47,7 @@ export interface ConformanceCase<A, O> {
 }
 
 export interface ConformanceOptions {
-  /** How many times each artifact is replayed for law L1. Default: 3. */
+  /** How many times each artifact is replayed for law L1: a positive safe integer. Default: 3. */
   readonly replays?: number;
   /**
    * Set when the caller has closed the network around this run: a network
@@ -150,7 +150,8 @@ export async function checkAdapter<State, A, O>(
 ): Promise<LawResult[]> {
   if (cases.length === 0) throw new Error("The conformance kit needs at least one trace");
   if (adapter.targets.length === 0) throw new Error("The adapter declares no target");
-  const replays = options.replays ?? 3;
+  const replays = options.replays === undefined ? 3 : options.replays;
+  if (!Number.isSafeInteger(replays) || replays < 1) throw new RangeError("replays must be a positive safe integer");
   // Checked first, so that a network that is open by mistake is seen before anything runs.
   const reached = options.networkClosed ? await (options.probe ?? reachableAddress)() : undefined;
 

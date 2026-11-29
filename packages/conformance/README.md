@@ -1,7 +1,9 @@
 # Conformance kit
 
 `checkAdapter(adapter, cases)` checks the seven laws and reports missing
-coverage as `partial` or `skipped`. It does not invent a changed version
+coverage as `partial` or `skipped`. The `replays` option must be a positive safe
+integer (default: 3); invalid counts throw `RangeError` before network probing,
+compilation or replay. It does not invent a changed version
 of your system. For L6, supply one or more behaviour changes per
 trace/target pair:
 

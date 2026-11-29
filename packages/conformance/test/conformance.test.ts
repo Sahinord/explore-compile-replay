@@ -32,6 +32,39 @@ test("the reference adapter obeys every law the kit can check", async () => {
   );
 });
 
+test("invalid replay counts are rejected before probing or compiling", async () => {
+  const trace = await exampleTrace();
+  const guarded = broken((fixture) => ({
+    targets: fixture.targets.map((target) => ({ ...target, compile: () => { throw new Error("Compilation must not run"); } })),
+  }));
+  const invalid = [0, -1, 1.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1, null, "2"];
+  for (const value of invalid) {
+    await assert.rejects(checkAdapter(guarded, [{ trace, params: exampleValues }], {
+      replays: value as number,
+      networkClosed: true,
+      probe: async () => { throw new Error("Network probing must not run"); },
+    }), { name: "RangeError", message: "replays must be a positive safe integer" }, String(value));
+  }
+});
+
+test("valid replay counts preserve the default and execute the requested number of real replays", async () => {
+  const trace = await exampleTrace();
+  for (const [replays, expected] of [[undefined, 3], [1, 1], [2, 2]] as const) {
+    const fixture = createFixtureAdapter();
+    let calls = 0;
+    const adapter = { ...fixture, targets: fixture.targets.map((target) => ({
+      ...target,
+      replay: async (...args: Parameters<typeof target.replay>) => {
+        calls += 1;
+        return target.replay(...args);
+      },
+    })) };
+    const results = await checkAdapter(adapter, [{ trace, params: exampleValues }], replays === undefined ? {} : { replays });
+    assert.equal(status(results, "L1"), "pass", formatReport(results));
+    assert.equal(calls, expected);
+  }
+});
+
 test("L1 fails when two compilations differ", async () => {
   let calls = 0;
   const adapter = broken((fixture) => ({
@@ -242,8 +275,10 @@ test("L6 fails when the original system already has the claimed behaviour change
 });
 
 test("L6 cannot pass without a baseline replay", async () => {
-  const results = await checkAdapter(createFixtureAdapter(), [{ trace: await exampleTrace(), params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 0 });
-  assert.notEqual(status(results, "L6"), "pass", formatReport(results));
+  await assert.rejects(
+    checkAdapter(createFixtureAdapter(), [{ trace: await exampleTrace(), params: exampleValues, behaviourChanges: [behaviourChange()] }], { replays: 0 }),
+    { name: "RangeError", message: "replays must be a positive safe integer" },
+  );
 });
 
 test("L6 supports targets whose compiler is a prototype method using its receiver", async () => {
