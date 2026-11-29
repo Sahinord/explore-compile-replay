@@ -267,7 +267,13 @@
                 "Enter",
                 "Backspace",
                 "Home",
-                "Back"
+                "Back",
+                "Tab",
+                "Escape",
+                "Power",
+                "Lock",
+                "Volume Up",
+                "Volume Down"
               ]
             }
           },

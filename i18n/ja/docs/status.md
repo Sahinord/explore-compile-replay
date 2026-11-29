@@ -13,7 +13,7 @@
 | `ecr` コマンド、[`packages/cli`](../../../packages/cli/src/run.ts) | このリポジトリから実行：`validate`、`compile`、`replay`、`repair`、`conformance`。npm にはまだありません。[コマンド](command.md)を参照 |
 | エージェントが探索するための MCP サーバー | 未着手。コントリビュート歓迎：[CONTRIBUTING.md](../../../CONTRIBUTING.md) |
 | リファレンスアダプター、[`packages/adapter-fixture`](../../../packages/adapter-fixture/src/adapter.ts) | 動作します。メモリ上の ToDo リストで、普通の `node:test` ファイルにコンパイルされます |
-| 適合性キット、[`packages/conformance`](../../../packages/conformance/src/index.ts) | L1、L2、L3、L4（ネットワーク遮断時）、L5、L7、そして L6 の一部を検証 |
+| 適合性キット、[`packages/conformance`](../../../packages/conformance/src/index.ts) | L1、L2、L3、L4（ネットワーク遮断時）、L5、L7、そして呼び出し側が与える振る舞いの変化による L6 を検証 |
 | 修復、[`packages/core`](../../../packages/core/src/repair.ts) | 最初の部分：`ecr repair` は、ずれたステップの新しい操作を受け入れるか拒否します。モデルを呼ばず、自分では何も提案しません。LocalSend で Android エミュレーター上では、文言の変更で壊れた 26 本のトレースのうち 25 本でエージェントの提案を受け入れ、チェックはすべてそのままでした。失敗したチェックへの提案はすべて拒否しました。2 ステップの変更が必要な場合は拒否します |
 | モバイルアダプター、[`packages/adapter-maestro`](../../../packages/adapter-maestro/README.md) | ドラフト。モバイルの語彙と、[Maestro](https://maestro.dev) フローへのコンパイラー。Android エミュレーター上で mobile-agent-testers のデモアプリに対して：手書きの 2 つのフローが[手動で起動する実行](../../../.github/workflows/device.yml)で再生され、エージェントが探索した 4 つの経路のうち 2 つはあるステップで止まり、37 ステップと 25 ステップの 2 つはモデルなしで最後まで再生されました。失敗はそのステップまたはチェックを示します。ドライバーなし。iOS では未検証。実際のアプリ LocalSend では、エージェントの 20 回の探索から 7 本のトレースを残し、変更していないアプリでの 140 回の再生のうち 137 回がモデルなしでトレースの記録どおりの結果になりました（[結果](../README.md#results-on-localsend)）。モデルを使わないロボットの経路 24 本のうち 20 本が最後まで再生されました |
 | Playwright テストにコンパイルする Web アダプター | 未着手。コントリビュート歓迎：[CONTRIBUTING.md](../../../CONTRIBUTING.md) |

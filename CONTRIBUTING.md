@@ -42,10 +42,35 @@ on the in-memory fixture. Discuss that next step in #8 before extending it.
 
 - **More keys in the mobile vocabulary.** `pressKey` knows Enter, Backspace, Home and Back. Maestro knows more (Tab, Delete, volume keys, Lock). They are one enum and one test in [`packages/adapter-maestro/src/adapter.ts`](packages/adapter-maestro/src/adapter.ts).
 - **A parameter in a selector is read as a regular expression.** Maestro matches a text as a regular expression. A literal text is escaped when it is compiled, but the value of a parameter is not, so a typed text with a `(` or a `+` in it may not be found again. See `matchedText` in the same file.
-- **The second half of law L6.** The kit checks that a patch stays inside its step. It does not check yet that a change of behaviour comes back as a failed oracle and is never repaired. The report says so itself: see [`packages/conformance`](packages/conformance/src/index.ts).
+- **Behaviour-change cases for law L6.** The kit checks locality and caller-supplied behaviour changes. Add representative changed-system replays for more adapters: see [`packages/conformance`](packages/conformance/README.md).
 - **The mobile adapter on iOS.** It was only run on an Android emulator. Replay the [device examples](packages/adapter-maestro/device/) on a simulator and report what differs.
 - **Validate a trace outside TypeScript.** The format is published as a [JSON Schema](spec/trace.schema.json). A short script in another language that validates the example traces with it would show where the schema says less than the TypeScript does.
 - **An adapter for an HTTP API.** A third kind of system, after an app in memory and a mobile app: a handful of actions (a request) and oracles (a status, a field of the answer), compiled to a file a standard tool runs, such as a [Hurl](https://hurl.dev) file. It is a good way to challenge the contract.
+
+## Validate example traces with Python
+
+The published `spec/trace.schema.json` can be consumed without TypeScript.
+With Python 3.9 or later, from the repository root:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scripts/requirements-schema.txt
+.venv/bin/python scripts/check-examples.py
+.venv/bin/python -m unittest discover -s scripts -p 'test_check_examples.py'
+```
+
+The validator checks all trace files under `spec/examples/` and each
+adapter's `examples/` and `device/` directories. To check your own files,
+pass their paths as arguments. It checks every file and exits nonzero if
+any fails; messages include the file and the JSON path of invalid data.
+Timestamp formats are checked as well as the structure; the script fails with
+an installation hint if its required date-time checker is missing.
+
+This validates what the JSON Schema expresses, not all of `ecr validate`:
+the generic schema does not enforce adapter vocabularies or semantic
+checks such as unique step IDs and declared parameter references. Python
+validation does not fill in defaults or modify the files. It is optional;
+`pnpm check` still needs only Node and pnpm.
 
 ## How a change to the specification is decided
 

@@ -78,7 +78,7 @@ export const actions = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("longPressOn"), target: Selector, at: Percent.optional() }).refine(atIsInsideAnElement, atNeedsAnElement),
   z.strictObject({ kind: z.literal("inputText"), text: Text }),
   z.strictObject({ kind: z.literal("eraseText"), characters: z.number().int().positive().optional() }),
-  z.strictObject({ kind: z.literal("pressKey"), key: z.enum(["Enter", "Backspace", "Home", "Back"]) }),
+  z.strictObject({ kind: z.literal("pressKey"), key: z.enum(["Enter", "Backspace", "Home", "Back", "Tab", "Escape", "Power", "Lock", "Volume Up", "Volume Down"]) }),
   z.strictObject({ kind: z.literal("swipe"), direction: Direction, from: Percent.optional(), to: Percent.optional() }).refine(swipeEndsAgree, swipeEndsMustAgree),
   z.strictObject({ kind: z.literal("scrollUntilVisible"), target: ElementSelector, direction: Direction.optional() }),
   z.strictObject({ kind: z.literal("hideKeyboard") }),

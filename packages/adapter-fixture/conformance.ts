@@ -34,7 +34,17 @@ if (process.argv.includes("--write")) {
 }
 
 const networkClosed = process.argv.includes("--network-closed");
-const results = await checkAdapter(adapter, [{ trace, params: exampleValues }], { networkClosed });
+const results = await checkAdapter(adapter, [{
+  trace,
+  params: exampleValues,
+  behaviourChanges: [{
+    targetId: "node-test",
+    replay: buggy.targets[0]!.replay,
+    stepId: "s1",
+    oracleId: "not-done-yet",
+    proposal: { stepId: "s1", action: { kind: "add", title: "Something else" } },
+  }],
+}], { networkClosed });
 console.log(`Conformance of adapter "${adapter.id}"\n`);
 console.log(formatReport(results));
 
