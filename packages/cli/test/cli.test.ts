@@ -220,6 +220,23 @@ test("repair refuses a failed oracle, and says what it needs", async () => {
   assert.match((await ecr(["repair", TRACE, "--adapter", MOVED, "--step", "s9", "--action", "{}"], VALUES)).err, /no step "s9"/);
 });
 
+test("CLI conformance and replay preserve a prototype-sensitive environment parameter", async () => {
+  const dir = scratch();
+  try {
+    const path = join(dir, "prototype-key.trace.json");
+    const trace = readFileSync(join(root, TRACE), "utf8").replaceAll('"ITEM_TITLE"', '"__proto__"');
+    writeFileSync(path, trace);
+    const env = { ECR_PARAM___proto__: exampleValues.ITEM_TITLE, ECR_PARAM_PRIVATE_NOTE: exampleValues.PRIVATE_NOTE };
+    for (const command of ["conformance", "replay"]) {
+      const result = await ecr([command, path, "--adapter", ADAPTER], env);
+      assert.equal(result.code, 0, `${command}: ${result.err}`);
+      assert.equal(result.out.includes(exampleValues.PRIVATE_NOTE), false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("conformance prints the report and fails when a law fails", async () => {
   const good = await ecr(["conformance", TRACE, "--adapter", ADAPTER], VALUES);
   assert.equal(good.code, 0);

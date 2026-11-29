@@ -97,7 +97,7 @@ function pickTarget(adapter: AnyAdapter, id: string | undefined): Target<unknown
 
 /** Values of the parameters a trace declares, read from the environment. */
 function paramValues(io: Io, trace: AnyTrace): Record<string, string> {
-  const values: Record<string, string> = {};
+  const values: Record<string, string> = Object.create(null);
   const missing: string[] = [];
   for (const param of trace.params) {
     const value = io.env[PARAM_PREFIX + param.name];
