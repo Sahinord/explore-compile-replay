@@ -349,3 +349,19 @@ test("L7 is skipped, not passed, when no trace declares a secret", async () => {
   const results = await checkAdapter(createFixtureAdapter(), [{ trace: open, params: exampleValues }], { replays: 1 });
   assert.equal(status(results, "L7"), "skipped");
 });
+
+
+test("L3 fails when an adapter emits a zero-based source range", async () => {
+  const adapter = broken((fixture) => ({
+    targets: fixture.targets.map((target) => ({
+      ...target,
+      compile: (trace: TodoTrace) => {
+        const artifact = target.compile(trace);
+        return { ...artifact, sourceMap: artifact.sourceMap.map((range, index) => index === 0 ? { ...range, startLine: 0 } : range) };
+      },
+    })),
+  }));
+  const results = await checkAdapter(adapter, [{ trace: await exampleTrace(), params: exampleValues }], { replays: 1 });
+  assert.equal(status(results, "L3"), "fail", formatReport(results));
+  assert.equal(conforms(results), false);
+});

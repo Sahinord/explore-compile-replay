@@ -79,6 +79,11 @@ export function checkSourceMap(artifact: CompiledArtifact, stepIds: readonly str
     if (count > 1) problems.push(`step ${stepId} has ${count} ranges`);
   }
   for (const range of artifact.sourceMap) {
+    for (const field of ["startLine", "endLine"] as const) {
+      if (!Number.isSafeInteger(range[field]) || range[field] < 1) {
+        problems.push(`step ${range.stepId} has invalid ${field}: expected a positive safe integer`);
+      }
+    }
     if (!stepIds.includes(range.stepId)) problems.push(`range for unknown step ${range.stepId}`);
     if (range.startLine > range.endLine) problems.push(`step ${range.stepId} ends before it starts`);
     if (range.endLine > lineCount) problems.push(`step ${range.stepId} ends after the last line`);

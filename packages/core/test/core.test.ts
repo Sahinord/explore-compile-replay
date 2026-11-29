@@ -61,3 +61,14 @@ test("checkSourceMap reports every kind of problem", () => {
   assert.match(problems, /step s3 ends before it starts/);
   assert.match(problems, /overlap/);
 });
+
+
+test("checkSourceMap rejects non-positive, fractional and nonfinite line numbers", () => {
+  for (const field of ["startLine", "endLine"] as const) {
+    for (const value of [0, -1, 1.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      const range = { stepId: "s1", startLine: 1, endLine: 2, [field]: value };
+      const problems = checkSourceMap(artifact(3, [range]), ["s1"]);
+      assert.ok(problems.some((problem) => problem.includes(field)), `${field}=${value}: ${problems.join("; ")}`);
+    }
+  }
+});
