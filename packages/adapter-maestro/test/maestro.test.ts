@@ -407,3 +407,34 @@ test("the keyboard is hidden inside a runFlow, and what runs inside it shifts no
     message: 'Assertion is false: "1 task" is visible',
   });
 });
+
+
+test("failedCommand rejects malformed entries and consumed metadata fields", () => {
+  const commands = [{ stepId: "launch" }];
+  const malformed = [
+    [null], [1], ["command"], [[]],
+    [{ command: "tap" }], [{ command: [] }], [{ command: null }],
+    [{ command: { tapOnElement: {} }, metadata: null }],
+    [{ command: { tapOnElement: {} }, metadata: { sequenceNumber: "1" } }],
+    [{ command: { tapOnElement: {} }, metadata: { status: 1 } }],
+    [{ command: { tapOnElement: {} }, metadata: { status: "FAILED", error: { message: 12 } } }],
+    [{ command: { tapOnElement: {} }, metadata: { status: "FAILED", error: null } }],
+  ];
+  for (const record of malformed) assert.equal(failedCommand(record, commands), undefined, JSON.stringify(record));
+});
+
+test("replay falls back to command output when debug JSON has malformed entries", async () => {
+  const artifact = compileToMaestro(deviceTrace("tiny-todo-first-task"));
+  const dir = mkdtempSync(join(tmpdir(), "ecr-fake-maestro-"));
+  try {
+    const command = fakeMaestro(dir, flowCommands(artifact).length, 0, "unused");
+    writeFileSync(join(dir, "record.json"), "[null]");
+    const script = readFileSync(command, "utf8").replace("exit 1", 'echo "Launch app... FAILED"\necho "App could not launch"\nexit 1');
+    writeFileSync(command, script);
+    const result = await maestroTarget({ command }).replay(artifact);
+    assert.equal(result.verdict, "fail");
+    assert.deepEqual(result.divergences, [{ type: "action_failed", stepId: flowCommands(artifact)[0]!.stepId, message: "App could not launch" }]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

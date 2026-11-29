@@ -269,10 +269,14 @@ export function flowCommands(artifact: CompiledArtifact): FlowCommand[] {
  * in a folder named after the flow. Seen with Maestro 2.12.1. The file holds the
  * values that were typed, so it is read here and never copied into a report.
  */
-interface RecordedCommand {
-  readonly command?: Record<string, unknown>;
-  readonly metadata?: { readonly status?: string; readonly sequenceNumber?: number; readonly error?: { readonly message?: string } };
-}
+const RecordedCommands = z.array(z.object({
+  command: z.record(z.string(), z.unknown()).optional(),
+  metadata: z.object({
+    status: z.string().optional(),
+    sequenceNumber: z.number().optional(),
+    error: z.object({ message: z.string().optional() }).optional(),
+  }).optional(),
+}));
 
 /** Commands that Maestro adds by itself before the ones of the flow. */
 const ADDED_BY_MAESTRO = new Set(["applyConfigurationCommand", "defineVariablesCommand"]);
@@ -292,8 +296,9 @@ const NESTED_LINE = /^\s*Hide keyboard\.\.\. [A-Z]+$/i;
  * caller then reports that the flow could not be read, never a guess.
  */
 export function failedCommand(recorded: unknown, commands: readonly FlowCommand[]): { command: FlowCommand; message?: string } | undefined {
-  if (!Array.isArray(recorded)) return undefined;
-  const inOrder = [...(recorded as RecordedCommand[])].sort((a, b) => (a.metadata?.sequenceNumber ?? 0) - (b.metadata?.sequenceNumber ?? 0));
+  const parsed = RecordedCommands.safeParse(recorded);
+  if (!parsed.success) return undefined;
+  const inOrder = [...parsed.data].sort((a, b) => (a.metadata?.sequenceNumber ?? 0) - (b.metadata?.sequenceNumber ?? 0));
   const ours = inOrder.filter((entry) => {
     const kinds = Object.keys(entry.command ?? {});
     return kinds.length > 0 && !kinds.some((kind) => ADDED_BY_MAESTRO.has(kind) || NESTED.has(kind));
